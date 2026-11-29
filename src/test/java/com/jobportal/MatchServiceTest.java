@@ -30,8 +30,30 @@ class MatchServiceTest {
         assertFalse(r.matched());
     }
     @Test void weakMatchBelowThreshold() {
-        var r = svc.evaluate(job("Java Developer", "Berlin", "Needs 10 years of Java"), profile());
-        assertEquals(37, r.score());
+        var r = svc.evaluate(job("Java Developer", "Bengaluru", "Needs 10 years of Java"), profile());
+        assertEquals(52, r.score());
         assertFalse(r.matched());
+    }
+    @Test void locationMismatchScoresZero() {
+        var r = svc.evaluate(job("Senior Java Developer", "Berlin, Germany", "Requires 4+ years of Java, Spring Boot and PostgreSQL"), profile());
+        assertEquals(0, r.score());
+        assertFalse(r.matched());
+    }
+    @Test void remoteRejectedWhenNotInPreferences() {
+        var r = svc.evaluate(job("Senior Java Developer", "Remote", "Requires 4+ years of Java, Spring Boot and PostgreSQL"), profile());
+        assertEquals(0, r.score());
+        assertFalse(r.matched());
+    }
+    @Test void blankLocationRejectedWhenPreferencesSet() {
+        var r = svc.evaluate(job("Senior Java Developer", "", "Requires 4+ years of Java, Spring Boot and PostgreSQL"), profile());
+        assertEquals(0, r.score());
+        assertFalse(r.matched());
+    }
+    @Test void remoteAcceptedWhenInPreferences() {
+        Profile p = profile();
+        p.locations = "bengaluru,remote";
+        var r = svc.evaluate(job("Senior Java Developer", "Remote - India", "Requires 4+ years of Java, Spring Boot and PostgreSQL"), p);
+        assertEquals(100, r.score());
+        assertTrue(r.matched());
     }
 }
