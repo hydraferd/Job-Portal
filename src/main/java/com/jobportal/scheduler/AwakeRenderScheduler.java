@@ -3,11 +3,13 @@ package com.jobportal.scheduler;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
 @Component
+@ConditionalOnProperty(name = "app.render.keep-awake-enabled", havingValue = "true")
 public class AwakeRenderScheduler {
 
     private static final Logger log =
@@ -22,7 +24,7 @@ public class AwakeRenderScheduler {
         this.restClient = RestClient.create();
     }
 
-    // Hit Render awake API every 10 minutes
+    // Optional keepalive; disabled by default.
     @Scheduled(fixedDelay = 180000, initialDelay = 10000)
     public void keepRenderAwake() {
         try {

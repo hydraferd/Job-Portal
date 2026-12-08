@@ -26,8 +26,10 @@ class ConnectorParseTest {
         assertNotNull(jobs.get(0).postedAt());
     }
     @Test void factoryResolvesByPlatform() {
-        var f = new ConnectorFactory(List.of(new LeverConnector(null), new CustomPageConnector()));
+        var f = new ConnectorFactory(List.of(new LeverConnector(null),
+                new CiscoConnector(null, om), new CustomPageConnector()));
         assertTrue(f.find(Platform.LEVER).isPresent());
+        assertTrue(f.find(Platform.CISCO).isPresent());
         assertTrue(f.find(Platform.WORKDAY).isEmpty());
     }
 }

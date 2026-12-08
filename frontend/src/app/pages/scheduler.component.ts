@@ -13,8 +13,8 @@ import { ApiService, Run } from '../api.service';
   template: `
   <div class="page">
     <mat-card><mat-card-content class="row">
-      <button mat-flat-button [disabled]="running()" (click)="trigger()">{{ running() ? 'Running…' : 'Run discovery now' }}</button>
-      <span class="muted">Automatic runs follow SCHEDULER_CRON (default every 2 hours, UTC). Change it via environment variables and restart.</span>
+      <button mat-flat-button [disabled]="running()" (click)="trigger()">{{ running() ? 'Running…' : 'Run all companies now' }}</button>
+      <span class="muted">Discovery runs up to 10 companies concurrently with staggered starts. Automatic discovery follows APP_SCHEDULER_CRON (default every 2 hours, UTC); the log shows company starts, completions, and active pulls every 30 seconds.</span>
     </mat-card-content></mat-card>
     <mat-card><mat-card-header><mat-card-title>Execution history</mat-card-title></mat-card-header><mat-card-content class="scroll">
       <table mat-table [dataSource]="rows()" class="full">

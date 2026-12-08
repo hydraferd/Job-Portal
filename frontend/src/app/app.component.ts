@@ -40,10 +40,13 @@ export class AppComponent {
   links = [
     { path: '/dashboard', label: 'Dashboard', icon: 'dashboard' },
     { path: '/jobs', label: 'Jobs', icon: 'work' },
+    // { path: '/third-party-portals', label: '3rd Party Portals', icon: 'public' },
     { path: '/applied', label: 'Applied Jobs', icon: 'task_alt' },
     { path: '/companies', label: 'Companies', icon: 'business' },
-    { path: '/profile', label: 'Profile & Resume', icon: 'person' },
-    { path: '/credentials', label: 'Credentials', icon: 'key' },
+    // { path: '/profile', label: 'Profile & Resume', icon: 'person' },
+    { path: '/profile', label: 'Profile', icon: 'person' },
+    { path: '/profile-keywords', label: 'Profile Keywords', icon: 'sell' },
+//     { path: '/credentials', label: 'Credentials', icon: 'key' },
     { path: '/scheduler', label: 'Scheduler & Logs', icon: 'schedule' }
   ];
 }

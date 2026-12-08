@@ -11,7 +11,8 @@ public class Profile {
     public String skills, locations, roles, expectedCtc;
     public int noticePeriodDays = 30;
     public int minMatchScore = 60;
-    public String resumeUrl, resumeFileName;
+    public int freshnessDays = 10;
+    // public String resumeUrl, resumeFileName;
     public String defaultPortalUsername, defaultPortalEmail;
     @JsonIgnore public String defaultPortalPasswordEnc;
 }

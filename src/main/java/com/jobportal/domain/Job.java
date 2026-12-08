@@ -17,6 +17,7 @@ public class Job {
     public Instant discoveredAt;
     public int matchScore;
     public boolean matched;
+    public boolean profileRequirementsMet;
     public boolean applied;
     public Instant appliedAt;
 }

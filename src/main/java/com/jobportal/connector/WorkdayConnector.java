@@ -3,6 +3,8 @@ package com.jobportal.connector;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.jobportal.domain.*;
+import com.jobportal.service.MatchService;
+import com.jobportal.service.JobFreshness;
 import java.net.URI;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -34,11 +36,16 @@ public class WorkdayConnector implements JobConnector {
     private static final int MAX_PAGES = 15;        // top 300 most recent jobs per company
     private static final Pattern URL_PATTERN = Pattern.compile(
             "https?://([a-zA-Z0-9_-]+)\\.(wd\\d+)\\.myworkdayjobs\\.com/(.+?)/?$");
+    private static final String USER_AGENT = "JobPortalBot/0.1 (personal job search)";
 
     private final RestClient rest = RestClient.builder()
-            .defaultHeader("User-Agent", "JobPortalBot/0.1 (personal job search)")
+            .defaultHeader("User-Agent", USER_AGENT)
             .defaultHeader("Accept", "application/json")
             .defaultHeader("Content-Type", "application/json")
+            .build();
+    private final RestClient details = RestClient.builder()
+            .defaultHeader("User-Agent", USER_AGENT)
+            .defaultHeader("Accept", "application/json, text/plain, */*")
             .build();
 
     private final ObjectMapper mapper = new ObjectMapper();
@@ -70,15 +77,34 @@ public class WorkdayConnector implements JobConnector {
 
     @Override
     public List<DiscoveredJob> fetch(Company c) throws Exception {
+        return fetch(c, Set.of(), Set.of(), Set.of(), null);
+    }
+
+    @Override
+    public List<DiscoveredJob> fetch(Company c, Set<String> existingExternalIds,
+                                     Set<String> missingDescriptionExternalIds) throws Exception {
+        return fetch(c, existingExternalIds, missingDescriptionExternalIds, Set.of(), null);
+    }
+
+    @Override
+    public List<DiscoveredJob> fetch(Company c, Set<String> existingExternalIds,
+                                     Set<String> missingDescriptionExternalIds,
+                                     Set<String> staleExternalIds) throws Exception {
+        return fetch(c, existingExternalIds, missingDescriptionExternalIds, staleExternalIds, null);
+    }
+
+    @Override
+    public List<DiscoveredJob> fetch(Company c, Set<String> existingExternalIds,
+                                     Set<String> missingDescriptionExternalIds,
+                                     Set<String> staleExternalIds, Profile profile) throws Exception {
         String baseUrl = (c.careersUrl != null && !c.careersUrl.isBlank())
                 ? c.careersUrl.trim()
                 : (c.boardToken != null ? c.boardToken.trim() : "");
         WorkdaySite ws = parseSite(baseUrl);
 
         String searchUrl = String.format("https://%s/wday/cxs/%s/%s/jobs", ws.host(), ws.tenant(), ws.site());
-        String siteBase  = String.format("https://%s/en-US/%s", ws.host(), ws.site());
-
         List<DiscoveredJob> all = new ArrayList<>();
+        Instant cutoff = JobFreshness.cutoff(profile);
         for (int page = 0; page < MAX_PAGES; page++) {
             JsonNode result = search(searchUrl, page * PAGE_SIZE, page == 0);
             if (result == null) break;
@@ -92,20 +118,60 @@ public class WorkdayConnector implements JobConnector {
                 String extPath      = j.path("externalPath").asText("");
                 String locText      = j.path("locationsText").asText("");
                 String postedOnText = j.path("postedOn").asText("");
-                String jobUrl       = siteBase + extPath;
+                String jobUrl       = String.format("https://%s/en-US/%s%s", ws.host(), ws.site(), extPath);
                 String externalId   = extPath.isBlank() ? (title + "|" + locText) : extPath;
 
-                // Workday returns relative dates like "Posted 2 Days Ago", "Posted Today", "Posted 30+ Days Ago"
+                if (extPath.isBlank() || !extPath.startsWith("/job/")) {
+                    log.warn("[WORKDAY WARN] company={} | skipping posting with invalid externalPath={}", c.name, extPath);
+                    continue;
+                }
+                // Workday returns relative dates like "Posted 2 Days Ago", "Posted Today", "Posted 30+ Days Ago".
                 Instant postedAt = parsePostedOn(postedOnText);
-
-                all.add(new DiscoveredJob(externalId, title, locText, jobUrl, title, postedAt));
+                boolean recent = postedAt != null && JobFreshness.isRecent(postedAt, null, cutoff);
+                if (!recent) {
+                    if (existingExternalIds.contains(externalId)) {
+                        all.add(new DiscoveredJob(externalId, title, locText, jobUrl, "", postedAt));
+                    }
+                    continue;
+                }
+                if (existingExternalIds.contains(externalId) && !missingDescriptionExternalIds.contains(externalId)) {
+                    all.add(new DiscoveredJob(externalId, title, locText, jobUrl, "", postedAt));
+                    continue;
+                }
+                if (!MatchService.titleCompatible(title, profile)) {
+                    if (existingExternalIds.contains(externalId)) {
+                        all.add(new DiscoveredJob(externalId, title, locText, jobUrl, "", postedAt));
+                    }
+                    continue;
+                }
+                String description;
+                try {
+                    description = fetchDescription(ws, extPath);
+                } catch (Exception e) {
+                    log.warn("[WORKDAY WARN] company={} | skipping posting={} | detail error={}",
+                            c.name, extPath, e.getMessage());
+                    continue;
+                }
+                if (description.isBlank()) {
+                    log.warn("[WORKDAY WARN] company={} | skipping posting={} | detail has no job description",
+                            c.name, extPath);
+                    continue;
+                }
+                all.add(new DiscoveredJob(externalId, title, locText, jobUrl, description, postedAt));
             }
 
-            if (all.size() >= total) break;
+            if ((page + 1) * PAGE_SIZE >= total) break;
         }
 
         log.info("[WORKDAY] company={} | fetched={} | endpoint={}", c.name, all.size(), searchUrl);
         return all;
+    }
+
+    private String fetchDescription(WorkdaySite ws, String externalPath) {
+        String url = String.format("https://%s/wday/cxs/%s/%s%s",
+                ws.host(), ws.tenant(), ws.site(), externalPath);
+        JsonNode result = details.get().uri(URI.create(url)).retrieve().body(JsonNode.class);
+        return Text.html(result == null ? "" : result.path("jobPostingInfo").path("jobDescription").asText(""));
     }
 
     private JsonNode search(String url, int offset, boolean throwOnError) throws Exception {

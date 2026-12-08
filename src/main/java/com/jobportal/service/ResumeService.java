@@ -1,3 +1,4 @@
+/*
 package com.jobportal.service;
 
 import com.jobportal.config.AppProps;
@@ -21,7 +22,7 @@ public class ResumeService {
         Files.createDirectories(dir);
     }
 
-    /** Converts Google Drive share links to direct-download links; other URLs pass through. */
+    /** Converts Google Drive share links to direct-download links; other URLs pass through. *\/
     static String normalize(String url) {
         Matcher m = Pattern.compile("drive\\.google\\.com/file/d/([\\w-]+)").matcher(url);
         if (m.find()) return "https://drive.google.com/uc?export=download&id=" + m.group(1);
@@ -54,3 +55,4 @@ public class ResumeService {
 
     public Path path(String name) { return dir.resolve(Path.of(name).getFileName().toString()); }
 }
+*/

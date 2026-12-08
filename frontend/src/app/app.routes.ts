@@ -3,17 +3,21 @@ import { DashboardComponent } from './pages/dashboard.component';
 import { JobsComponent } from './pages/jobs.component';
 import { CompaniesComponent } from './pages/companies.component';
 import { ProfileComponent } from './pages/profile.component';
-import { CredentialsComponent } from './pages/credentials.component';
+// import { CredentialsComponent } from './pages/credentials.component';
 import { SchedulerComponent } from './pages/scheduler.component';
+import { KeywordsComponent } from './pages/keywords.component';
+// import { ThirdPartyJobsComponent } from './pages/third-party-jobs.component';
 
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
   { path: 'dashboard', component: DashboardComponent },
   { path: 'jobs', component: JobsComponent, data: { applied: false } },
+  // { path: 'third-party-portals', component: ThirdPartyJobsComponent },
   { path: 'applied', component: JobsComponent, data: { applied: true } },
   { path: 'companies', component: CompaniesComponent },
   { path: 'profile', component: ProfileComponent },
-  { path: 'credentials', component: CredentialsComponent },
+  { path: 'profile-keywords', component: KeywordsComponent },
+//   { path: 'credentials', component: CredentialsComponent },
   { path: 'scheduler', component: SchedulerComponent },
   { path: '**', redirectTo: 'dashboard' }
 ];

@@ -2,16 +2,45 @@ package com.jobportal.web;
 
 import com.jobportal.domain.*;
 import com.jobportal.repo.CompanyRepo;
+import com.jobportal.repo.JobRepo;
+import com.jobportal.repo.ProfileRepo;
+import com.jobportal.service.JobFreshness;
+import java.time.Instant;
+import java.util.Comparator;
+import java.util.Map;
 import java.util.List;
+import java.util.stream.Collectors;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/companies")
 public class CompanyController {
-    private final CompanyRepo repo;
-    public CompanyController(CompanyRepo repo) { this.repo = repo; }
+    public record CompanySummary(Long id, String name, Platform platform, String boardToken,
+            String careersUrl, boolean enabled, Instant lastSyncAt, long openings) {}
 
-    @GetMapping public List<Company> list() { return repo.findAll(); }
+    private final CompanyRepo repo;
+    private final JobRepo jobs;
+    private final ProfileRepo profiles;
+    public CompanyController(CompanyRepo repo, JobRepo jobs, ProfileRepo profiles) {
+        this.repo = repo;
+        this.jobs = jobs;
+        this.profiles = profiles;
+    }
+
+    @GetMapping
+    public List<CompanySummary> list() {
+        var profile = profiles.findById(1L).orElseThrow();
+        Map<Long, Long> openingsByCompany = jobs.recentStatsByCompany(JobFreshness.cutoff(profile)).stream()
+                .collect(Collectors.toMap(row -> ((Number) row[0]).longValue(),
+                        row -> ((Number) row[2]).longValue()));
+        return repo.findAll().stream()
+                .map(company -> new CompanySummary(company.id, company.name, company.platform,
+                        company.boardToken, company.careersUrl, company.enabled, company.lastSyncAt,
+                        openingsByCompany.getOrDefault(company.id, 0L)))
+                .sorted(Comparator.comparingLong(CompanySummary::openings)
+                        .thenComparing(CompanySummary::name, String.CASE_INSENSITIVE_ORDER))
+                .toList();
+    }
 
     @PostMapping public Company create(@RequestBody Company c) { c.id = null; return repo.save(validate(c)); }
 
@@ -32,8 +61,12 @@ public class CompanyController {
                 && (c.boardToken == null || c.boardToken.isBlank()))
             throw new IllegalArgumentException("careersUrl or boardToken is required for WORKDAY");
         boolean token = c.platform == Platform.GREENHOUSE || c.platform == Platform.LEVER
-                || c.platform == Platform.ASHBY || c.platform == Platform.SMARTRECRUITERS;
+                || c.platform == Platform.ASHBY || c.platform == Platform.SMARTRECRUITERS
+                || c.platform == Platform.WORKABLE || c.platform == Platform.RECRUITEE || c.platform == Platform.PERSONIO;
         if (token && (c.boardToken == null || c.boardToken.isBlank())) throw new IllegalArgumentException("boardToken is required for " + c.platform);
+        if ((c.platform == Platform.WORKABLE || c.platform == Platform.RECRUITEE || c.platform == Platform.PERSONIO)
+                && !c.boardToken.matches("[A-Za-z0-9][A-Za-z0-9_-]*"))
+            throw new IllegalArgumentException("boardToken must be a company subdomain for " + c.platform);
         return c;
     }
 }

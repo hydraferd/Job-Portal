@@ -21,8 +21,14 @@ import { ApiService, Job } from '../api.service';
         <mat-button-toggle value="all">All</mat-button-toggle>
         <mat-button-toggle value="matched">Matched</mat-button-toggle>
         <mat-button-toggle value="unmatched">Below threshold</mat-button-toggle>
+        <mat-button-toggle value="service-mnc">Matched Indian service MNCs</mat-button-toggle>
       </mat-button-toggle-group>
     </div>
+    <p class="muted">{{ filter === 'service-mnc'
+      ? 'Jobs from Infosys, Capgemini, Mphasis, and LTIMindtree that meet your saved minimum score and required profile checks, posted or first discovered within the last 10 days.'
+      : filter === 'matched'
+        ? 'Jobs meeting your saved minimum score and required profile checks. Skill coverage contributes to the score. Saving profile changes recalculates matches without a scheduler run.'
+        : 'Showing jobs posted or first discovered within the last 10 days.' }}</p>
     <div class="scroll"><table mat-table [dataSource]="rows()" class="full">
       <ng-container matColumnDef="applied"><th mat-header-cell *matHeaderCellDef>Applied</th>
         <td mat-cell *matCellDef="let j"><mat-checkbox [checked]="j.applied" (change)="toggle(j, $event.checked)" /></td></ng-container>
@@ -44,7 +50,7 @@ export class JobsComponent implements OnInit {
   rows = signal<Job[]>([]); total = signal(0);
   cols = ['applied', 'company', 'title', 'location', 'score', 'found', 'apply'];
   private appliedTab = inject(ActivatedRoute).snapshot.data['applied'] === true;
-  filter = 'all'; page = 0; size = 25;
+  filter = this.appliedTab ? 'all' : 'matched'; page = 0; size = 25;
   ngOnInit() { this.load(); }
   setFilter(f: string) { this.filter = f; this.page = 0; this.load(); }
   onPage(e: PageEvent) { this.page = e.pageIndex; this.size = e.pageSize; this.load(); }
@@ -55,7 +61,8 @@ export class JobsComponent implements OnInit {
     return (j.postedAt ? 'Posted ' : 'Found ') + when;
   }
   load() {
-    const m = this.filter === 'all' ? null : this.filter === 'matched';
-    this.api.jobs(m, this.appliedTab, this.page, this.size).subscribe(p => { this.rows.set(p.content); this.total.set(p.totalElements); });
+    const serviceMnc = this.filter === 'service-mnc';
+    const m = serviceMnc || this.filter === 'all' ? null : this.filter === 'matched';
+    this.api.jobs(m, this.appliedTab, this.page, this.size, serviceMnc).subscribe(p => { this.rows.set(p.content); this.total.set(p.totalElements); });
   }
 }

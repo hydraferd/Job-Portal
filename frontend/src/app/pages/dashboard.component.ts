@@ -24,7 +24,7 @@ import { ApiService, Stats } from '../api.service';
         <mat-card-content class="scroll">
           <table mat-table [dataSource]="s.byCompany" class="full">
             <ng-container matColumnDef="company"><th mat-header-cell *matHeaderCellDef>Company</th><td mat-cell *matCellDef="let r">{{ r.company }}</td></ng-container>
-            <ng-container matColumnDef="discovered"><th mat-header-cell *matHeaderCellDef>Discovered</th><td mat-cell *matCellDef="let r">{{ r.discovered }}</td></ng-container>
+            <ng-container matColumnDef="openings"><th mat-header-cell *matHeaderCellDef>Openings (10 days)</th><td mat-cell *matCellDef="let r">{{ r.openings }}</td></ng-container>
             <ng-container matColumnDef="matched"><th mat-header-cell *matHeaderCellDef>Matched</th><td mat-cell *matCellDef="let r">{{ r.matched }}</td></ng-container>
             <ng-container matColumnDef="ratio"><th mat-header-cell *matHeaderCellDef style="width:30%">Match ratio</th>
               <td mat-cell *matCellDef="let r"><mat-progress-bar mode="determinate" [value]="r.discovered ? 100 * r.matched / r.discovered : 0" /></td></ng-container>
@@ -40,6 +40,6 @@ import { ApiService, Stats } from '../api.service';
 export class DashboardComponent implements OnInit {
   private api = inject(ApiService);
   s = signal<Stats | null>(null);
-  cols = ['company', 'discovered', 'matched', 'ratio'];
+  cols = ['company', 'openings', 'matched', 'ratio'];
   ngOnInit() { this.api.stats().subscribe(x => this.s.set(x)); }
 }
