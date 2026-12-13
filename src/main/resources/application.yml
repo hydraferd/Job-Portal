@@ -33,12 +33,20 @@ spring:
     hikari:
       maximum-pool-size: 5
       minimum-idle: 1
+      connection-timeout: 15000
+      idle-timeout: 60000
+      max-lifetime: 300000
+  jmx:
+    enabled: false
   jpa:
     open-in-view: false
     hibernate:  
       ddl-auto: none
     properties:
       hibernate.default_schema: jobportal
+      hibernate.jdbc.batch_size: 50
+      hibernate.order_inserts: true
+      hibernate.order_updates: true
   flyway:
     enabled: true
     schemas: jobportal
@@ -50,6 +58,14 @@ spring:
 
 server:
   port: ${PORT:8080}
+  compression:
+    enabled: true
+  tomcat:
+    threads:
+      max: 15
+      min-spare: 2
+    max-connections: 100
+    accept-count: 25
 
 management:
   endpoints:

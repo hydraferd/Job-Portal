@@ -196,6 +196,9 @@ public class Http {
     private void throttleHost(String url) {
         String host = hostOf(url);
         if (host.isEmpty()) return;
+        if (nextAllowedByHost.size() > 500) {
+            nextAllowedByHost.clear();
+        }
         long now = System.currentTimeMillis();
         Long prev = nextAllowedByHost.put(host, now + MIN_HOST_INTERVAL_MILLIS);
         if (prev != null && prev > now) {

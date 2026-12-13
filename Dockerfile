@@ -18,6 +18,6 @@ RUN mvn -B -q -DskipTests package
 FROM eclipse-temurin:21-jre
 WORKDIR /app
 COPY --from=build /app/target/job-portal-0.1.0.jar app.jar
-ENV APP_DATA_DIR=/data JAVA_OPTS="-XX:MaxRAMPercentage=75"
+ENV APP_DATA_DIR=/data JAVA_OPTS="-XX:InitialRAMPercentage=25 -XX:MaxRAMPercentage=55 -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -Xss256k -XX:MaxMetaspaceSize=140m -Djava.net.preferIPv4Stack=true"
 EXPOSE 8080
 ENTRYPOINT ["sh","-c","java $JAVA_OPTS -jar app.jar"]

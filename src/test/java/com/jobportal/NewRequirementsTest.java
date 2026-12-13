@@ -122,8 +122,9 @@ class NewRequirementsTest {
 
         ScheduleRun result = svc.runAll("TEST");
 
-        assertEquals(5, DiscoveryService.MAX_CONCURRENT_COMPANIES);
-        assertTrue(maxObservedWorkers.get() <= 5, "Max concurrent workers was " + maxObservedWorkers.get());
+        assertEquals(3, DiscoveryService.MAX_CONCURRENT_COMPANIES);
+        assertTrue(maxObservedWorkers.get() <= 3 && maxObservedWorkers.get() >= 1,
+                "Max concurrent workers was " + maxObservedWorkers.get());
         assertEquals("SUCCESS", result.status);
         assertEquals(110, result.companiesScanned);
         assertEquals(110, result.newJobs);

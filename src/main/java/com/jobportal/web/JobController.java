@@ -104,19 +104,16 @@ public class JobController {
         Instant cutoff = JobFreshness.cutoff(profile);
         int minimumScore = profile.minMatchScore;
 
-        Specification<Job> spec = buildSpec(category, null, null, null, null, null, null, minimumScore, cutoff);
-        List<Job> recentJobs = repo.findAll(spec);
-
         Map<Long, long[]> countsByCompany = new HashMap<>();
         long total = 0;
         long matchedTotal = 0;
-        for (Job j : recentJobs) {
-            total++;
-            boolean isMatched = j.profileRequirementsMet && j.matchScore > 0 && j.matchScore >= minimumScore;
-            if (isMatched) matchedTotal++;
-            long[] arr = countsByCompany.computeIfAbsent(j.company.id, k -> new long[2]);
-            arr[0]++;
-            if (isMatched) arr[1]++;
+        for (Object[] row : repo.recentCategoryStatsByCompany(category, minimumScore, cutoff)) {
+            long companyId = ((Number) row[0]).longValue();
+            long count = ((Number) row[1]).longValue();
+            long matchedCount = row[2] == null ? 0L : ((Number) row[2]).longValue();
+            countsByCompany.put(companyId, new long[] {count, matchedCount});
+            total += count;
+            matchedTotal += matchedCount;
         }
 
         List<CategoryCompanyCount> companyCounts = companies.findByCategoryAndEnabledTrue(category).stream()

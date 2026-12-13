@@ -20,7 +20,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class DiscoveryService {
     private static final Logger log = LoggerFactory.getLogger(DiscoveryService.class);
-    public static final int MAX_CONCURRENT_COMPANIES = 1;
+    public static final int MAX_CONCURRENT_COMPANIES = 3;
+    private static final int MAX_DESCRIPTION_CHARS = 25_000;
+    private static final int PROGRESS_FLUSH_INTERVAL = 5;
     private static final Duration LOCK_TTL = Duration.ofMinutes(10);
     private static final int MAX_COMPANY_RETRIES = 1;
     private static final int AUTO_DISABLE_FAILURE_THRESHOLD = 5;
@@ -70,15 +72,7 @@ public class DiscoveryService {
         }
         ensureBuiltInCompanies();
         Profile profile = profiles.findById(1L).orElseThrow();
-        List<Job> existingJobs = jobs.findAll();
-        for (Job job : existingJobs) {
-            JdParser.populate(job);
-            MatchService.MatchResult result = match.evaluate(job, profile);
-            job.matchScore = result.score();
-            job.matched = result.matched();
-            job.profileRequirementsMet = result.profileRequirementsMet();
-        }
-        jobs.saveAll(existingJobs);
+        match.rescoreAllJobs(jobs, profile, true);
         thirdPartyJobs.rescoreAll(profile);
     }
 
@@ -128,8 +122,7 @@ public class DiscoveryService {
                     String startMsg = String.format("[PULL START] company=%s | platform=%s",
                             c.name, c.platform);
                     log.info(startMsg);
-                    sb.append(startMsg).append('\n');
-                    persistProgress(run, sb);
+                    appendBoundedLog(sb, startMsg);
 
                     Optional<JobConnector> connector = factory.find(c.platform);
                     if (connector.isEmpty()) {
@@ -138,8 +131,7 @@ public class DiscoveryService {
                                 "[PULL SKIP] company=%s | platform=%s | reason=discovery not supported",
                                 c.name, c.platform);
                         log.warn(msg);
-                        sb.append(msg).append('\n');
-                        persistProgress(run, sb);
+                        appendBoundedLog(sb, msg);
                         continue;
                     }
 
@@ -192,9 +184,11 @@ public class DiscoveryService {
                                 c.name, c.platform, e.getCause() == null ? e.getMessage() : e.getCause().getMessage());
                         if (e.getCause() == null) log.error(msg);
                         else log.error(msg, e.getCause());
-                        sb.append(msg).append('\n');
+                        appendBoundedLog(sb, msg);
                     }
-                    persistProgress(run, sb);
+                    if ((run.companiesScanned % PROGRESS_FLUSH_INTERVAL) == 0 || activeWorkers == 0) {
+                        persistProgress(run, sb);
+                    }
                 }
             }
             workersCompleted = true;
@@ -867,7 +861,7 @@ public class DiscoveryService {
         Job j = new Job();
         j.company = c; j.externalId = d.externalId(); j.title = d.title(); j.location = d.location();
         j.url = d.url(); j.postedAt = d.postedAt(); j.discoveredAt = Instant.now();
-        j.description = d.description();
+        j.description = boundDescription(d.description());
         JdParser.populate(j);
         MatchService.MatchResult m = match.evaluate(j, profile);
         if (m.score() == 0) return null;                   // role not relevant: not stored
@@ -876,6 +870,16 @@ public class DiscoveryService {
         j.matched = m.matched();
         j.profileRequirementsMet = m.profileRequirementsMet();
         return j;
+    }
+
+    private static String boundDescription(String description) {
+        if (description == null || description.length() <= MAX_DESCRIPTION_CHARS) return description;
+        return description.substring(0, MAX_DESCRIPTION_CHARS);
+    }
+
+    private static void appendBoundedLog(StringBuilder sb, String line) {
+        if (sb.length() >= 20000) return;
+        sb.append(line).append('\n');
     }
 
     private void pause() {

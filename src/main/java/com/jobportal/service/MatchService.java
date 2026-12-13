@@ -1,8 +1,11 @@
 package com.jobportal.service;
 
 import com.jobportal.domain.*;
+import com.jobportal.repo.JobRepo;
 import java.util.*;
 import java.util.regex.*;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 
 /** Deterministic scoring (0-100): title 20, skills 50, location 15, experience 15. */
@@ -29,6 +32,39 @@ public class MatchService {
 
     public MatchResult evaluate(Job j, Profile p) {
         return evaluate(j.title, j.location, j.description, p);
+    }
+
+    /** Re-scores all persisted jobs in bounded batches to avoid loading the full table into memory. */
+    public void rescoreAllJobs(JobRepo jobs, Profile profile, boolean populateJd) {
+        final int batchSize = 200;
+        Page<Job> page = jobs.findAll(PageRequest.of(0, batchSize));
+        if (page == null) {
+            List<Job> all = jobs.findAll();
+            if (all.isEmpty()) return;
+            for (Job job : all) {
+                if (populateJd) JdParser.populate(job);
+                MatchResult result = evaluate(job, profile);
+                job.matchScore = result.score();
+                job.matched = result.matched();
+                job.profileRequirementsMet = result.profileRequirementsMet();
+            }
+            jobs.saveAll(all);
+            return;
+        }
+        int pageIndex = 0;
+        while (!page.isEmpty()) {
+            List<Job> content = page.getContent();
+            for (Job job : content) {
+                if (populateJd) JdParser.populate(job);
+                MatchResult result = evaluate(job, profile);
+                job.matchScore = result.score();
+                job.matched = result.matched();
+                job.profileRequirementsMet = result.profileRequirementsMet();
+            }
+            jobs.saveAll(content);
+            if (!page.hasNext()) break;
+            page = jobs.findAll(PageRequest.of(++pageIndex, batchSize));
+        }
     }
 
     public MatchResult evaluate(String rawTitle, String rawLocation, String rawDescription, Profile p) {

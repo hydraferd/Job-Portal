@@ -76,14 +76,7 @@ public class ProfileKeywordService {
             preserved.add(keyword);
             profile.skills = String.join(", ", preserved);
             profile = profiles.save(profile);
-            List<Job> existingJobs = jobs.findAll();
-            for (Job job : existingJobs) {
-                MatchService.MatchResult result = match.evaluate(job, profile);
-                job.matchScore = result.score();
-                job.matched = result.matched();
-                job.profileRequirementsMet = result.profileRequirementsMet();
-            }
-            jobs.saveAll(existingJobs);
+            match.rescoreAllJobs(jobs, profile, false);
             if (thirdPartyJobs != null) {
                 thirdPartyJobs.rescoreAll(profile);
             }

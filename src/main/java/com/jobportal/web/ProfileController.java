@@ -48,14 +48,7 @@ public class ProfileController {
         if (d.defaultPortalPassword() != null && !d.defaultPortalPassword().isBlank())
             p.defaultPortalPasswordEnc = crypto.encrypt(d.defaultPortalPassword());
         Profile saved = repo.save(p);
-        List<Job> existingJobs = jobs.findAll();
-        for (Job job : existingJobs) {
-            MatchService.MatchResult result = match.evaluate(job, saved);
-            job.matchScore = result.score();
-            job.matched = result.matched();
-            job.profileRequirementsMet = result.profileRequirementsMet();
-        }
-        jobs.saveAll(existingJobs);
+        match.rescoreAllJobs(jobs, saved, false);
         thirdPartyJobs.rescoreAll(saved);
         return toDto(saved);
     }

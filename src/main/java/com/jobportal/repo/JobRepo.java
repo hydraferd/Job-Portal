@@ -67,6 +67,13 @@ public interface JobRepo extends JpaRepository<Job, Long>, JpaSpecificationExecu
             + "group by j.company.id, j.company.name")
     List<Object[]> recentStatsByCompany(@Param("cutoff") Instant cutoff);
 
+    @Query("select j.company.id, count(j), "
+            + "sum(case when j.profileRequirementsMet = true and j.matchScore > 0 and j.matchScore >= :minimumScore then 1 else 0 end) "
+            + "from Job j where j.company.category = :category and coalesce(j.postedAt, j.discoveredAt) >= :cutoff "
+            + "group by j.company.id")
+    List<Object[]> recentCategoryStatsByCompany(@Param("category") CompanyCategory category,
+            @Param("minimumScore") int minimumScore, @Param("cutoff") Instant cutoff);
+
     // Delete jobs whose posting/discovery date is before the given cutoff. Returns count of deleted rows.
     // @Modifying
     // @Query("delete from Job j where coalesce(j.postedAt, j.discoveredAt) < :cutoff")
