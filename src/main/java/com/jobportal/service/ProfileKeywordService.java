@@ -5,7 +5,9 @@ import com.jobportal.domain.Job;
 import com.jobportal.repo.JobRepo;
 import com.jobportal.repo.ProfileRepo;
 import java.util.*;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class ProfileKeywordService {
@@ -31,10 +33,62 @@ public class ProfileKeywordService {
 
     private final ProfileRepo profiles;
     private final JobRepo jobs;
+    private final MatchService match;
+    private final ThirdPartyJobService thirdPartyJobs;
 
     public ProfileKeywordService(ProfileRepo profiles, JobRepo jobs) {
+        this(profiles, jobs, new MatchService(), null);
+    }
+
+    @Autowired
+    public ProfileKeywordService(ProfileRepo profiles, JobRepo jobs, MatchService match,
+                                 ThirdPartyJobService thirdPartyJobs) {
         this.profiles = profiles;
         this.jobs = jobs;
+        this.match = match;
+        this.thirdPartyJobs = thirdPartyJobs;
+    }
+
+    @Transactional
+    public KeywordSummary addKeyword(String rawKeyword) {
+        String keyword = rawKeyword == null ? "" : rawKeyword.trim();
+        if (keyword.isBlank()) {
+            throw new IllegalArgumentException("keyword is required");
+        }
+        String normalizedNew = MatchService.normalize(keyword);
+        if (normalizedNew.isBlank()) {
+            throw new IllegalArgumentException("keyword must contain alphanumeric characters");
+        }
+        Profile profile = profiles.findById(1L).orElseThrow();
+        List<String> preserved = new ArrayList<>();
+        Set<String> seenNormalized = new LinkedHashSet<>();
+        if (profile.skills != null && !profile.skills.isBlank()) {
+            for (String part : profile.skills.split(",")) {
+                String trimmed = part.trim();
+                if (trimmed.isEmpty()) continue;
+                String norm = MatchService.normalize(trimmed);
+                if (!norm.isBlank() && seenNormalized.add(norm)) {
+                    preserved.add(trimmed);
+                }
+            }
+        }
+        if (seenNormalized.add(normalizedNew)) {
+            preserved.add(keyword);
+            profile.skills = String.join(", ", preserved);
+            profile = profiles.save(profile);
+            List<Job> existingJobs = jobs.findAll();
+            for (Job job : existingJobs) {
+                MatchService.MatchResult result = match.evaluate(job, profile);
+                job.matchScore = result.score();
+                job.matched = result.matched();
+                job.profileRequirementsMet = result.profileRequirementsMet();
+            }
+            jobs.saveAll(existingJobs);
+            if (thirdPartyJobs != null) {
+                thirdPartyJobs.rescoreAll(profile);
+            }
+        }
+        return getKeywords();
     }
 
     public KeywordSummary getKeywords() {

@@ -15,9 +15,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
-import org.springframework.web.client.RestClient;
 
 @Component
 public class OracleRecruitingConnector implements JobConnector {
@@ -31,10 +29,11 @@ public class OracleRecruitingConnector implements JobConnector {
     private static final String FACETS = "WORK_LOCATIONS%3BWORKPLACE_TYPES%3BTITLES%3BCATEGORIES%3B"
             + "ORGANIZATIONS%3BPOSTING_DATES%3BFLEX_FIELDS%3BLOCATIONS";
 
-    private final RestClient rest = RestClient.builder()
-            .defaultHeader("User-Agent", "JobPortalBot/0.1 (personal job search)")
-            .defaultHeader("Accept", MediaType.APPLICATION_JSON_VALUE)
-            .build();
+    private final Http http;
+
+    public OracleRecruitingConnector(Http http) {
+        this.http = http;
+    }
     @Override
     public Platform platform() {
         return Platform.ORACLE_RECRUITING;
@@ -161,7 +160,11 @@ public class OracleRecruitingConnector implements JobConnector {
         String url = site.apiRoot() + "/hcmRestApi/resources/latest/recruitingCEJobRequisitions"
                 + "?onlyData=true&expand=" + EXPAND + "&finder=" + finder;
         try {
-            return rest.get().uri(URI.create(url)).retrieve().body(JsonNode.class);
+            return http.getJson(url, 2);
+        } catch (Http.EndpointBlockedException e) {
+            log.error("[ORACLE RECRUITING BLOCKED] endpoint={} | offset={} | status={} | error={}",
+                    url, offset, e.statusCode(), e.getMessage());
+            throw e;
         } catch (Exception e) {
             if (throwOnError) throw e;
             log.warn("[ORACLE RECRUITING WARN] endpoint={} | offset={} | error={}", url, offset, e.getMessage());
@@ -174,7 +177,7 @@ public class OracleRecruitingConnector implements JobConnector {
                 + site.siteNumber();
         String url = site.apiRoot() + "/hcmRestApi/resources/latest/recruitingCEJobRequisitionDetails"
                 + "?expand=all&onlyData=true&finder=" + finder;
-        JsonNode result = rest.get().uri(URI.create(url)).retrieve().body(JsonNode.class);
+        JsonNode result = http.getJson(url, 2);
         JsonNode items = result == null ? null : result.path("items");
         return items != null && items.isArray() && !items.isEmpty() ? items.get(0) : null;
     }

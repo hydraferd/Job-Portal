@@ -40,6 +40,7 @@ export class AppComponent {
   links = [
     { path: '/dashboard', label: 'Dashboard', icon: 'dashboard' },
     { path: '/jobs', label: 'Jobs', icon: 'work' },
+    { path: '/usa-gcc', label: 'USA GCCs in India', icon: 'apartment' },
     // { path: '/third-party-portals', label: '3rd Party Portals', icon: 'public' },
     { path: '/applied', label: 'Applied Jobs', icon: 'task_alt' },
     { path: '/companies', label: 'Companies', icon: 'business' },

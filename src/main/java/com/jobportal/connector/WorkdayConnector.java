@@ -1,19 +1,15 @@
 package com.jobportal.connector;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.jobportal.domain.*;
 import com.jobportal.service.MatchService;
 import com.jobportal.service.JobFreshness;
-import java.net.URI;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.regex.*;
 import org.slf4j.*;
-import org.springframework.http.*;
 import org.springframework.stereotype.Component;
-import org.springframework.web.client.RestClient;
 
 /**
  * Workday public career site connector.
@@ -36,19 +32,12 @@ public class WorkdayConnector implements JobConnector {
     private static final int MAX_PAGES = 15;        // top 300 most recent jobs per company
     private static final Pattern URL_PATTERN = Pattern.compile(
             "https?://([a-zA-Z0-9_-]+)\\.(wd\\d+)\\.myworkdayjobs\\.com/(.+?)/?$");
-    private static final String USER_AGENT = "JobPortalBot/0.1 (personal job search)";
 
-    private final RestClient rest = RestClient.builder()
-            .defaultHeader("User-Agent", USER_AGENT)
-            .defaultHeader("Accept", "application/json")
-            .defaultHeader("Content-Type", "application/json")
-            .build();
-    private final RestClient details = RestClient.builder()
-            .defaultHeader("User-Agent", USER_AGENT)
-            .defaultHeader("Accept", "application/json, text/plain, */*")
-            .build();
+    private final Http http;
 
-    private final ObjectMapper mapper = new ObjectMapper();
+    public WorkdayConnector(Http http) {
+        this.http = http;
+    }
 
     @Override
     public Platform platform() { return Platform.WORKDAY; }
@@ -170,24 +159,23 @@ public class WorkdayConnector implements JobConnector {
     private String fetchDescription(WorkdaySite ws, String externalPath) {
         String url = String.format("https://%s/wday/cxs/%s/%s%s",
                 ws.host(), ws.tenant(), ws.site(), externalPath);
-        JsonNode result = details.get().uri(URI.create(url)).retrieve().body(JsonNode.class);
+        JsonNode result = http.getJson(url, 2);
         return Text.html(result == null ? "" : result.path("jobPostingInfo").path("jobDescription").asText(""));
     }
 
     private JsonNode search(String url, int offset, boolean throwOnError) throws Exception {
         try {
-            String body = mapper.writeValueAsString(Map.of(
+            Map<String, Object> payload = Map.of(
                     "appliedFacets", Map.of(),
                     "limit", PAGE_SIZE,
                     "offset", offset,
                     "searchText", ""
-            ));
-            String response = rest.post()
-                    .uri(URI.create(url))
-                    .body(body)
-                    .retrieve()
-                    .body(String.class);
-            return mapper.readTree(response);
+            );
+            return http.postJson(url, payload, 2);
+        } catch (Http.EndpointBlockedException e) {
+            log.error("[WORKDAY BLOCKED] endpoint={} | offset={} | status={} | error={}",
+                    url, offset, e.statusCode(), e.getMessage());
+            throw e;
         } catch (Exception e) {
             if (throwOnError) throw e;
             log.warn("[WORKDAY WARN] endpoint={} | offset={} | error={}", url, offset, e.getMessage());

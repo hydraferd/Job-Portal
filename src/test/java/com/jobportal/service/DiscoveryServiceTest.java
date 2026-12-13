@@ -90,7 +90,7 @@ class DiscoveryServiceTest {
         assertTrue(store.stream().anyMatch(c -> "G2".equals(c.name) && c.platform == Platform.ASHBY));
         assertTrue(store.stream().anyMatch(c -> "Insurity India".equals(c.name) && c.platform == Platform.GREENHOUSE));
         assertTrue(store.stream().anyMatch(c -> "Infopro Learning".equals(c.name) && c.platform == Platform.RECRUITEE));
-        assertTrue(store.stream().anyMatch(c -> "HPE".equals(c.name) && c.platform == Platform.WORKDAY));
+        assertTrue(store.stream().anyMatch(c -> "Barclays".equals(c.name) && c.platform == Platform.WORKDAY));
     }
 
     @Test

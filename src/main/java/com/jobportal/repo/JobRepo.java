@@ -1,5 +1,6 @@
 package com.jobportal.repo;
 
+import com.jobportal.domain.CompanyCategory;
 import com.jobportal.domain.Job;
 import com.jobportal.domain.Platform;
 import java.time.Instant;
@@ -9,7 +10,7 @@ import org.springframework.data.domain.*;
 import org.springframework.data.jpa.repository.*;
 import org.springframework.data.repository.query.Param;
 
-public interface JobRepo extends JpaRepository<Job, Long> {
+public interface JobRepo extends JpaRepository<Job, Long>, JpaSpecificationExecutor<Job> {
     boolean existsByCompanyIdAndExternalId(Long companyId, String externalId);
     List<Job> findByCompanyId(Long companyId);
 
@@ -44,6 +45,11 @@ public interface JobRepo extends JpaRepository<Job, Long> {
     @Query("select j from Job j where j.applied = :applied and (j.profileRequirementsMet = false or j.matchScore = 0 or j.matchScore < :minimumScore) and coalesce(j.postedAt, j.discoveredAt) >= :cutoff order by coalesce(j.postedAt, j.discoveredAt) desc")
     Page<Job> findRecentAppliedBelowMinimumScoreSortedByRecency(@Param("applied") boolean applied,
             @Param("minimumScore") int minimumScore, @Param("cutoff") Instant cutoff, Pageable p);
+
+    @Query("select j from Job j where j.applied = :applied and j.profileRequirementsMet = true and j.matchScore > 0 and j.matchScore >= :minimumScore and j.company.category = :category and coalesce(j.postedAt, j.discoveredAt) >= :cutoff order by coalesce(j.postedAt, j.discoveredAt) desc")
+    Page<Job> findRecentByCategoryAndMinimumScoreSortedByRecency(@Param("category") CompanyCategory category,
+            @Param("applied") boolean applied, @Param("minimumScore") int minimumScore,
+            @Param("cutoff") Instant cutoff, Pageable p);
 
     @Query("select j from Job j where j.applied = :applied and j.profileRequirementsMet = true and j.matchScore > 0 and j.matchScore >= :minimumScore and j.company.platform in :platforms and coalesce(j.postedAt, j.discoveredAt) >= :cutoff order by coalesce(j.postedAt, j.discoveredAt) desc")
     Page<Job> findRecentServiceMncByMinimumScoreSortedByRecency(@Param("platforms") Set<Platform> platforms,

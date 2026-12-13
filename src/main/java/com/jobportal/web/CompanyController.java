@@ -16,7 +16,8 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/companies")
 public class CompanyController {
     public record CompanySummary(Long id, String name, Platform platform, String boardToken,
-            String careersUrl, boolean enabled, Instant lastSyncAt, long openings) {}
+            String careersUrl, boolean enabled, Instant lastSyncAt, long openings,
+            CompanyCategory category, String hqCountry, String syncStatus, String disabledReason) {}
 
     private final CompanyRepo repo;
     private final JobRepo jobs;
@@ -36,7 +37,8 @@ public class CompanyController {
         return repo.findAll().stream()
                 .map(company -> new CompanySummary(company.id, company.name, company.platform,
                         company.boardToken, company.careersUrl, company.enabled, company.lastSyncAt,
-                        openingsByCompany.getOrDefault(company.id, 0L)))
+                        openingsByCompany.getOrDefault(company.id, 0L),
+                        company.category, company.hqCountry, company.syncStatus, company.disabledReason))
                 .sorted(Comparator.comparingLong(CompanySummary::openings)
                         .thenComparing(CompanySummary::name, String.CASE_INSENSITIVE_ORDER))
                 .toList();
@@ -47,6 +49,9 @@ public class CompanyController {
     @PutMapping("/{id}") public Company update(@PathVariable Long id, @RequestBody Company c) {
         Company e = repo.findById(id).orElseThrow(() -> new IllegalArgumentException("Company not found"));
         e.name = c.name; e.platform = c.platform; e.boardToken = c.boardToken; e.careersUrl = c.careersUrl; e.enabled = c.enabled;
+        if (c.category != null) e.category = c.category;
+        if (c.hqCountry != null) e.hqCountry = c.hqCountry;
+        if (c.enabled) e.disabledReason = null;
         return repo.save(validate(e));
     }
 

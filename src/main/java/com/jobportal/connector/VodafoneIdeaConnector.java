@@ -60,19 +60,23 @@ public class VodafoneIdeaConnector implements JobConnector {
             List<Element> rows = results.select("#searchresults tr.data-row");
             if (page == 0) {
                 total = totalJobs(results);
+                log.debug("[VODAFONE_IDEA] company={} totalJobs={} url={}", company.name, total, searchUrl(offset));
                 if ((total + PAGE_SIZE - 1) / PAGE_SIZE > MAX_PAGES) {
-                    throw new IllegalStateException("Vodafone Idea returned an unsupported result count: " + total);
+                    log.warn("[VODAFONE_IDEA WARN] company={} total={} exceeds MAX_PAGES={}, capping at {} pages",
+                            company.name, total, MAX_PAGES, MAX_PAGES);
                 }
             }
             if (rows.isEmpty() && offset < total) {
-                throw new IllegalStateException("Vodafone Idea returned an empty page before all results were read");
+                log.warn("[VODAFONE_IDEA WARN] company={} empty page at offset={} of total={}; stopping pagination",
+                        company.name, offset, total);
+                break;
             }
 
             boolean reachedStalePosting = false;
             for (Element row : rows) {
                 Element link = row.selectFirst("a.jobTitle-link");
                 String title = link == null ? "" : link.text().trim();
-                String jobUrl = link == null ? "" : URI.create(BASE_URL).resolve(link.attr("href")).toString();
+                String jobUrl = link == null ? "" : link.absUrl("href");
                 String externalId = externalId(jobUrl);
                 Element locationElement = row.selectFirst("td.colLocation");
                 String location = locationElement == null ? "" : locationElement.text().trim();
@@ -144,6 +148,9 @@ public class VodafoneIdeaConnector implements JobConnector {
 
     private int totalJobs(Document results) {
         Element label = results.selectFirst("#job-table .paginationLabel");
+        if (label == null) {
+            label = results.selectFirst(".paginationLabel");
+        }
         Matcher matcher = label == null ? null : TOTAL.matcher(label.text());
         if (matcher == null || !matcher.find()) {
             throw new IllegalStateException("Vodafone Idea returned no total count in its job search response");
@@ -152,8 +159,14 @@ public class VodafoneIdeaConnector implements JobConnector {
     }
 
     private String externalId(String jobUrl) {
-        Matcher matcher = JOB_ID.matcher(URI.create(jobUrl).getPath());
-        return matcher.find() ? matcher.group(1) : "";
+        if (jobUrl == null || jobUrl.isBlank()) return "";
+        try {
+            Matcher matcher = JOB_ID.matcher(URI.create(jobUrl).getPath());
+            if (matcher.find()) return matcher.group(1);
+        } catch (IllegalArgumentException ignored) {
+        }
+        Matcher fallback = JOB_ID.matcher(jobUrl);
+        return fallback.find() ? fallback.group(1) : "";
     }
 
     private Instant parseDate(String text) {

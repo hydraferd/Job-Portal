@@ -6,12 +6,14 @@ import { ProfileComponent } from './pages/profile.component';
 // import { CredentialsComponent } from './pages/credentials.component';
 import { SchedulerComponent } from './pages/scheduler.component';
 import { KeywordsComponent } from './pages/keywords.component';
+import { UsaGccComponent } from './pages/usa-gcc.component';
 // import { ThirdPartyJobsComponent } from './pages/third-party-jobs.component';
 
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
   { path: 'dashboard', component: DashboardComponent },
   { path: 'jobs', component: JobsComponent, data: { applied: false } },
+  { path: 'usa-gcc', component: UsaGccComponent },
   // { path: 'third-party-portals', component: ThirdPartyJobsComponent },
   { path: 'applied', component: JobsComponent, data: { applied: true } },
   { path: 'companies', component: CompaniesComponent },

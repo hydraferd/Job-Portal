@@ -35,7 +35,7 @@ spring:
       minimum-idle: 1
   jpa:
     open-in-view: false
-    hibernate:
+    hibernate:  
       ddl-auto: none
     properties:
       hibernate.default_schema: jobportal
@@ -57,6 +57,11 @@ management:
       exposure:
         include: health,info
 
+logging:
+  level:
+    root: INFO
+    com.jobportal: DEBUG
+
 app:
   render:
     base-url: http://localhost:8080/api/v1/awakeRender
@@ -64,7 +69,7 @@ app:
   data-dir: ${APP_DATA_DIR:./data}
   scheduler:
     enabled: ${SCHEDULER_ENABLED:true}
-    cron: ${SCHEDULER_CRON:0 0 */2 * * *}
+    cron: ${SCHEDULER_CRON:0 0 * * * *}
     zone: ${SCHEDULER_ZONE:UTC}
     delay-ms: ${SCHEDULER_DELAY_MS:1500}
     retries: ${HTTP_RETRIES:3}

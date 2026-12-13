@@ -53,12 +53,28 @@ public class MatchService {
         boolean experienceCompatible = requiredYears.isEmpty() || requiredYears.getAsInt() <= p.experienceYears;
         if (requiredYears.isEmpty()) score += 8;
         else if (experienceCompatible) score += 15;
+        boolean seniorityCompatible = seniorityCompatible(rawTitle, requiredYears.isPresent() ? requiredYears.getAsInt() : null, p);
         boolean skillsCompatible = skills.isEmpty() || matchingSkills > 0;
-        boolean profileRequirementsMet = skillsCompatible && experienceCompatible;
-        if (!skillsCompatible || !experienceCompatible)
+        boolean profileRequirementsMet = skillsCompatible && experienceCompatible && seniorityCompatible;
+        if (!skillsCompatible || !experienceCompatible || !seniorityCompatible)
             score = Math.min(score, HARD_GATE_SCORE_CAP);
         boolean matched = profileRequirementsMet && score > 0 && score >= p.minMatchScore;
         return new MatchResult(score, matched, profileRequirementsMet);
+    }
+
+    private static boolean seniorityCompatible(String rawTitle, Integer minExp, Profile p) {
+        if (p == null) return true;
+        String seniority = JdParser.detectSeniority(rawTitle, minExp);
+        String rolesLower = p.roles == null ? "" : p.roles.toLowerCase(Locale.ROOT);
+        if ("INTERN".equals(seniority) && p.experienceYears >= 2
+                && !rolesLower.contains("intern") && !rolesLower.contains("fresher") && !rolesLower.contains("trainee")) {
+            return false;
+        }
+        if ("EXECUTIVE".equals(seniority) && p.experienceYears < 7
+                && !rolesLower.contains("director") && !rolesLower.contains("vp") && !rolesLower.contains("head")) {
+            return false;
+        }
+        return true;
     }
 
     public static boolean locationCompatible(String rawLocation, String rawDescription, Profile profile) {
@@ -145,10 +161,16 @@ public class MatchService {
                 .replaceAll("\\.net\\b|\\bdot\\s*net\\b", " dotnet ")
                 .replaceAll("c\\s*\\+\\s*\\+", " cpp ")
                 .replaceAll("c\\s*#", " csharp ")
-                .replaceAll("\\bpostgres\\b", " postgresql ")
+                .replaceAll("\\bpostgres(?:ql)?\\b", " postgresql ")
                 .replaceAll("\\bk8s\\b", " kubernetes ")
-                .replaceAll("\\bgcp\\b", " google cloud ")
-                .replaceAll("\\bmicroservices\\b", " microservice ")
+                .replaceAll("\\bgcp\\b|\\bgoogle\\s+cloud\\s+platform\\b", " google cloud ")
+                .replaceAll("\\bamazon\\s+web\\s+services\\b", " aws ")
+                .replaceAll("\\bspringboot\\b", " spring boot ")
+                .replaceAll("\\bmicro\\s*-?\\s*services?\\b", " microservice ")
+                .replaceAll("\\bci\\s*/\\s*cd\\b|\\bcicd\\b", " ci cd ")
+                .replaceAll("\\bgolang\\b", " go ")
+                .replaceAll("\\bmongo\\b", " mongodb ")
+                .replaceAll("\\bgenai\\b", " generative ai ")
                 .replaceAll("\\brestful\\b", " rest ")
                 .replaceAll("\\bapis\\b", " api ")
                 .replaceAll("[^a-z0-9]+", " ")
