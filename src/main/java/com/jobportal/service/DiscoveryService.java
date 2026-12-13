@@ -20,7 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class DiscoveryService {
     private static final Logger log = LoggerFactory.getLogger(DiscoveryService.class);
-    public static final int MAX_CONCURRENT_COMPANIES = 3;
+    public static final int MAX_CONCURRENT_COMPANIES = 2;
     private static final Duration LOCK_TTL = Duration.ofMinutes(10);
     private static final int MAX_COMPANY_RETRIES = 1;
     private static final int AUTO_DISABLE_FAILURE_THRESHOLD = 5;
